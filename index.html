@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>二维码工具</title>
-<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=2">
 <style>
   :root {
     --bg: #f6f7f9;
@@ -81,7 +81,7 @@
 
   /* ---------- Main ---------- */
   main { flex: 1; overflow-y: auto; padding: 20px 20px 60px; }
-  .wrap { max-width: 980px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  .wrap { max-width: 980px; margin: 0 auto; display: grid; gap: 14px; }
 
   .card {
     background: var(--panel); border: 1px solid var(--border);
@@ -93,14 +93,23 @@
     text-transform: uppercase; letter-spacing: .03em;
     display: flex; align-items: center; gap: 8px;
   }
-  /* 生成 / 预览 同一行等高（不影响下方识别 / 说明行）；预览纵向弹性，码图垂直居中。
-     min-width:0 切断 flex/grid 项的 min-width:auto，防止宽条形码把轨道撑破（配合下方 overflow-x 滚动） */
-  #genCard, #previewCard { align-self: stretch; min-width: 0; }
-  #previewCard { display: flex; flex-direction: column; }
-  #previewCard .qr-stage { flex: 1; min-width: 0; }
+  #genCard { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; }
+  #previewCard {
+    display: flex; flex-direction: column; min-width: 0;
+    padding-left: 20px; border-left: 1px solid var(--border);
+  }
+  #previewCard .qr-stage { flex: 1; }
+  #genCard[data-mode="qr"] .qr-stage:has(#qrWrap:not([hidden])) {
+    align-self: center; flex: none; min-height: 0; max-width: 100%;
+  }
+  .preview-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
+  .preview-heading h2 { margin: 0; }
+  .preview-heading .btn { flex: none; height: 32px; }
+  #previewCard .btn-row { justify-content: center; }
+  #previewCard .btn-row .btn { flex: 1 0 auto; padding: 0 10px; }
 
   textarea {
-    width: 100%; min-height: 110px; padding: 10px 12px; resize: vertical;
+    display: block; width: 100%; min-height: 110px; padding: 10px 12px; resize: vertical;
     border: 1px solid var(--border); border-radius: 8px;
     background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.6;
     outline: none; transition: border .15s, box-shadow .15s;
@@ -161,33 +170,50 @@
     white-space: nowrap;
   }
   .btn:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+  .btn:disabled { opacity: .5; pointer-events: none; }
   .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
   .btn.primary:hover { background: var(--accent-hover); }
   .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 
   .qr-stage {
     display: flex; flex-direction: column; align-items: center; gap: 12px;
-    min-height: 260px; justify-content: center;
+    min-height: 176px; justify-content: center;
+    padding: 10px; border-radius: 8px; background: var(--bg);
   }
   .qr-canvas-wrap {
     padding: 14px; background: #fff; border-radius: var(--radius);
     border: 1px solid var(--border); box-shadow: var(--shadow);
     line-height: 0;
-    max-width: 100%; overflow-x: auto; /* 条形码过宽时在组件内横向滚动，不撑破卡片 */
+    max-width: 100%;
   }
-  #qrCanvas { image-rendering: pixelated; }
+  #qrCanvas { display: block; max-width: 100%; height: auto; image-rendering: pixelated; cursor: zoom-in; }
   .qr-empty { color: var(--text-faint); font-size: 13px; text-align: center; line-height: 1.8; }
-  .qr-empty .big { font-size: 44px; display: block; margin-bottom: 8px; }
   .qr-err { color: var(--danger); font-size: 13px; }
+  .qr-err:empty { display: none; }
+
+  #fullscreenPreview {
+    position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh;
+    max-width: none; max-height: none; margin: 0; border: 0;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+             max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    background: var(--panel); color: var(--text);
+  }
+  #fullscreenPreview[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 16px; }
+  #fullscreenPreview form { justify-self: end; }
+  #fullscreenCode { min-width: 0; min-height: 0; }
+  #fullscreenCode canvas { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
 
   /* ---------- 识别 ---------- */
+  .scan-actions { display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; }
+  .scan-actions .btn { height: auto; min-height: 44px; }
   .drop-zone {
     border: 2px dashed var(--border-strong); border-radius: var(--radius);
-    padding: 28px 16px; text-align: center; color: var(--text-muted);
+    flex: 1 1 240px; padding: 12px 16px; text-align: center; color: var(--text-muted);
     font-size: 13px; line-height: 1.9; cursor: pointer; transition: all .15s;
   }
   .drop-zone:hover, .drop-zone.over { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
-  .drop-zone .big { font-size: 34px; display: block; margin-bottom: 6px; }
+  .help { padding: 0 2px; }
+  .help summary { width: fit-content; cursor: pointer; color: var(--text-muted); font-size: 13px; }
 
   .decode-result {
     margin-top: 12px; padding: 12px 14px;
@@ -222,13 +248,16 @@
   ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 6px; border: 2px solid var(--bg); }
   ::-webkit-scrollbar-thumb:hover { background: var(--text-faint); }
 
-  @media (max-width: 860px) {
-    .wrap { grid-template-columns: 1fr; }
-  }
   @media (max-width: 768px) {
     header { padding: 12px 14px; }
     main { padding: 14px 14px 50px; }
+  }
+  @media (max-width: 640px) {
     .logo .sub { display: none; }
+    .card { padding: 14px; }
+    #genCard { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    #previewCard { padding: 14px 0 0; border-left: 0; border-top: 1px solid var(--border); }
+    .scan-actions .btn { flex: 1 0 auto; }
   }
 </style>
 </head>
@@ -236,22 +265,13 @@
 
 <header>
   <div class="logo">
-    <svg class="mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="30" height="30" role="img" aria-hidden="true">
-      <defs>
-        <linearGradient id="markG" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#2563eb"/>
-          <stop offset="1" stop-color="#7c3aed"/>
-        </linearGradient>
-      </defs>
-      <rect width="32" height="32" rx="7" fill="url(#markG)"/>
-      <g fill="#ffffff">
-        <rect x="7" y="7" width="7" height="7" rx="1"/>
-        <rect x="18" y="7" width="7" height="7" rx="1"/>
-        <rect x="7" y="18" width="7" height="7" rx="1"/>
-        <rect x="18" y="18" width="3" height="3"/>
-        <rect x="22" y="22" width="3" height="3"/>
-        <rect x="18" y="24" width="3" height="3"/>
-      </g>
+    <svg class="mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+      <rect width="32" height="32" rx="8" fill="#2563eb"/>
+      <path fill="#fff" fill-rule="evenodd" d="
+        M6 6h8v8H6z M8 8h4v4H8z
+        M18 6h8v8h-8z M20 8h4v4h-4z
+        M6 18h8v8H6z M8 20h4v4H8z
+        M18 18h4v4h4v4h-8z"/>
     </svg>
     <div>
       二维码工具
@@ -269,67 +289,67 @@
   <div class="wrap">
 
     <div class="card" id="genCard" data-mode="qr">
-      <h2>生成</h2>
-      <div class="mode-switch" id="modeSwitch">
-        <button type="button" class="seg-btn active" data-mode="qr">二维码</button>
-        <button type="button" class="seg-btn" data-mode="bc">条形码</button>
+      <div>
+        <h2>生成</h2>
+        <div class="mode-switch" id="modeSwitch">
+          <button type="button" class="seg-btn active" data-mode="qr">二维码</button>
+          <button type="button" class="seg-btn" data-mode="bc">条形码</button>
+        </div>
+        <textarea id="qrText" placeholder="输入文本、链接，或用下方模板…" spellcheck="false"></textarea>
+        <div class="tpl-row" id="tplRow"></div>
+        <div class="opt-row">
+          <label class="qr-only">容错级别
+            <select id="ecLevel">
+              <option value="L">L（7%）</option>
+              <option value="M" selected>M（15%）</option>
+              <option value="Q">Q（25%）</option>
+              <option value="H">H（30%）</option>
+            </select>
+          </label>
+          <label class="bc-only">条形码码制
+            <select id="bcFormat">
+              <option value="CODE128" selected>CODE128</option>
+              <option value="EAN13">EAN-13</option>
+              <option value="EAN8">EAN-8</option>
+              <option value="UPC">UPC-A</option>
+              <option value="CODE39">CODE39</option>
+              <option value="ITF">ITF</option>
+              <option value="codabar">CODABAR</option>
+            </select>
+          </label>
+          <label>边距
+            <select id="margin">
+              <option value="2">窄</option>
+              <option value="4" selected>标准</option>
+              <option value="8">宽</option>
+            </select>
+          </label>
+        </div>
+        <div class="bc-hint tip" id="bcHint"></div>
       </div>
-      <textarea id="qrText" placeholder="输入文本、链接，或用下方模板…" spellcheck="false"></textarea>
-      <div class="tpl-row" id="tplRow"></div>
-      <div class="opt-row">
-        <label class="qr-only">容错级别
-          <select id="ecLevel">
-            <option value="L">L（7%）</option>
-            <option value="M" selected>M（15%）</option>
-            <option value="Q">Q（25%）</option>
-            <option value="H">H（30%）</option>
-          </select>
-        </label>
-        <label class="bc-only">条形码码制
-          <select id="bcFormat">
-            <option value="CODE128" selected>CODE128</option>
-            <option value="EAN13">EAN-13</option>
-            <option value="EAN8">EAN-8</option>
-            <option value="UPC">UPC-A</option>
-            <option value="CODE39">CODE39</option>
-            <option value="ITF">ITF</option>
-            <option value="codabar">CODABAR</option>
-          </select>
-        </label>
-        <label>边距
-          <select id="margin">
-            <option value="2">窄</option>
-            <option value="4" selected>标准</option>
-            <option value="8">宽</option>
-          </select>
-        </label>
-      </div>
-      <div class="bc-hint tip" id="bcHint"></div>
-      <div class="btn-row">
-        <button class="btn" id="dlPng">下载 PNG</button>
-        <button class="btn" id="dlSvg">下载 SVG</button>
-        <button class="btn" id="copyPng">复制图片</button>
-      </div>
-      <div class="tip">生成与识别全部在浏览器本地完成，内容不上传。纠错级别越高，污损容错越强，码点越密。</div>
-    </div>
-
-    <div class="card" id="previewCard">
-      <h2>预览</h2>
-      <div class="qr-stage">
-        <div class="qr-empty" id="qrEmpty"><span class="big">▦</span>输入内容后自动生成</div>
-        <div class="qr-canvas-wrap" id="qrWrap" style="display:none"><canvas id="qrCanvas"></canvas></div>
-        <div class="qr-err" id="qrErr"></div>
+      <div id="previewCard">
+        <div class="preview-heading">
+          <h2>预览</h2>
+          <button type="button" class="btn" id="fullscreenBtn" aria-haspopup="dialog" disabled>全屏查看</button>
+        </div>
+        <div class="qr-stage">
+          <div class="qr-empty" id="qrEmpty">输入内容后自动生成</div>
+          <div class="qr-canvas-wrap" id="qrWrap" hidden><canvas id="qrCanvas"></canvas></div>
+          <div class="qr-err" id="qrErr"></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="dlPng">下载 PNG</button>
+          <button class="btn" id="dlSvg">下载 SVG</button>
+          <button class="btn" id="copyPng">复制图片</button>
+        </div>
       </div>
     </div>
 
     <div class="card">
       <h2>识别</h2>
-      <div class="drop-zone" id="dropZone">
-        <span class="big">🖼️</span>
-        点击选择图片，或拖拽 / 粘贴二维码图片到这里
+      <div class="scan-actions">
+        <button type="button" class="drop-zone" id="dropZone">选择图片，或拖入 / 粘贴图片</button>
         <input type="file" id="fileInput" accept="image/*" hidden>
-      </div>
-      <div class="btn-row">
         <button class="btn" id="camBtn">摄像头扫码</button>
       </div>
       <video id="camVideo" playsinline muted></video>
@@ -337,18 +357,25 @@
       <div class="tip" id="decodeTip"></div>
     </div>
 
-    <div class="card">
-      <h2>说明</h2>
-      <div class="tip" style="margin-top:0">
+    <details class="help">
+      <summary>使用说明</summary>
+      <div class="tip">
+        · 生成与识别均在浏览器本地完成，内容不上传。<br>
+        · 二维码容错级别越高，污损容错越强，码点越密。<br>
         · 生成器使用 Kazuhiko Arase 的 qrcode-generator（MIT），已内嵌，无外部依赖。<br>
         · 识别基于浏览器原生 BarcodeDetector（Chrome / Edge / Safari 支持）；不支持时可换用这些浏览器。<br>
         · WiFi 模板格式：<code>WIFI:T:WPA;S:名称;P:密码;;</code>，手机相机扫码即可连网。<br>
         · 复制图片功能需要支持 ClipboardItem 的浏览器（Chrome / Edge / Safari）。
       </div>
-    </div>
+    </details>
 
   </div>
 </main>
+
+<dialog id="fullscreenPreview" aria-label="全屏预览">
+  <form method="dialog"><button class="btn" autofocus>退出全屏</button></form>
+  <div id="fullscreenCode"></div>
+</dialog>
 
 <div id="toast"></div>
 
@@ -2667,6 +2694,7 @@ const $ = id => document.getElementById(id);
 
 /* ---------- 生成 ---------- */
 const qrText = $('qrText'), qrCanvas = $('qrCanvas');
+const fullscreenBtn = $('fullscreenBtn'), fullscreenPreview = $('fullscreenPreview');
 const genCard = $('genCard'), bcFormat = $('bcFormat'), bcHint = $('bcHint');
 let mode = 'qr';          // 'qr' = 二维码，'bc' = 条形码
 let currentQr = null;     // qrcode-generator 实例（QR 模式）
@@ -2685,12 +2713,14 @@ function draw() {
   err.textContent = '';
   if (!text) {
     currentQr = null; currentBc = null;
-    $('qrWrap').style.display = 'none';
+    $('qrWrap').hidden = true;
     $('qrEmpty').style.display = '';
+    fullscreenBtn.disabled = true;
     return;
   }
   if (mode === 'bc') drawBc(text, err);
   else drawQr(text, err);
+  fullscreenBtn.disabled = !hasCurrent();
 }
 
 function drawQr(text, err) {
@@ -2698,14 +2728,14 @@ function drawQr(text, err) {
     currentQr = makeQr(text, $('ecLevel').value);
   } catch (e) {
     currentQr = null;
-    $('qrWrap').style.display = 'none';
+    $('qrWrap').hidden = true;
     $('qrEmpty').style.display = '';
     err.textContent = '内容过长，无法生成二维码（可换更低容错级别试试）';
     return;
   }
   currentBc = null;
   $('qrEmpty').style.display = 'none';
-  $('qrWrap').style.display = '';
+  $('qrWrap').hidden = false;
 
   const n = currentQr.getModuleCount();
   const cell = Math.max(2, Math.min(10, Math.floor(320 / n)));
@@ -2732,7 +2762,7 @@ function drawBc(text, err) {
     });
   } catch (e) {
     currentBc = null;
-    $('qrWrap').style.display = 'none';
+    $('qrWrap').hidden = true;
     $('qrEmpty').style.display = '';
     err.textContent = '条形码输入不合法：' + ((e && e.text) || (e && e.message) || '请检查内容与所选码制是否匹配');
     return;
@@ -2740,7 +2770,7 @@ function drawBc(text, err) {
   currentQr = null;
   currentBc = { text, format };
   $('qrEmpty').style.display = 'none';
-  $('qrWrap').style.display = '';
+  $('qrWrap').hidden = false;
 }
 
 function fullCanvas() {
@@ -2814,6 +2844,19 @@ function download(url, filename) {
 
 const hasCurrent = () => mode === 'bc' ? !!currentBc : !!currentQr;
 const imgName = ext => (mode === 'bc' ? 'barcode.' : 'qrcode.') + ext;
+function openFullscreenPreview() {
+  draw();
+  const cv = fullCanvas();
+  if (!cv) return;
+  cv.setAttribute('role', 'img');
+  cv.setAttribute('aria-label', mode === 'bc' ? '条形码' : '二维码');
+  $('fullscreenCode').replaceChildren(cv);
+  fullscreenPreview.showModal();
+}
+fullscreenBtn.addEventListener('click', openFullscreenPreview);
+qrCanvas.addEventListener('click', openFullscreenPreview);
+fullscreenPreview.addEventListener('close', () => $('fullscreenCode').replaceChildren());
+
 $('dlPng').addEventListener('click', () => {
   const cv = fullCanvas();
   if (!cv) return toast('请先输入内容生成');
@@ -2908,7 +2951,7 @@ async function initFormats() {
 }
 initFormats();
 $('decodeTip').textContent = hasDetector
-  ? '支持二维码 / 条形码：图片、剪贴板粘贴（Ctrl/Cmd+V）、摄像头识别。'
+  ? '支持二维码和条形码。粘贴快捷键为 Ctrl/Cmd+V。'
   : '当前浏览器不支持原生识别（BarcodeDetector），建议使用 Chrome / Edge / Safari。';
 
 async function decodeImage(source) {
