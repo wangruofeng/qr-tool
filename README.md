@@ -27,6 +27,6 @@
 
 已通过 GitHub Pages 部署，可直接访问：
 
-🔗 **https://blog.wangruofeng007.com/qr-tool/**
+🔗 **https://wangruofeng.github.io/qr-tool/**
 
 源码仓库：https://github.com/wangruofeng/qr-tool
